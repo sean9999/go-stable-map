@@ -8,14 +8,14 @@ import (
 type Result[K comparable, V any] struct {
 	Action string
 	Key    K
-	OldVal V
-	NewVal V
+	OldVal Maybe[V]
+	NewVal Maybe[V]
 	Msg    string
 }
 
-// ActiveMap is a Map that emits events when it mutates.
+// ActiveMap is a StableMap that emits events when it mutates.
 type ActiveMap[K comparable, V any] struct {
-	*Map[K, V]
+	*StableMap[K, V]
 	events chan Result[K, V]
 }
 
@@ -23,15 +23,15 @@ type ActiveMap[K comparable, V any] struct {
 func NewActiveMap[K comparable, V any]() *ActiveMap[K, V] {
 	sm := New[K, V]()
 	return &ActiveMap[K, V]{
-		Map: sm,
+		StableMap: sm,
 	}
 }
 
 func (am *ActiveMap[K, V]) Set(k K, v V, fn func(res Result[K, V]) string) error {
 	am.Lock()
 	defer am.Unlock()
-	oldVal, _ := am.Map.get(k)
-	err := am.Map.set(k, v)
+	oldVal, hadVal := am.StableMap.get(k)
+	err := am.StableMap.set(k, v)
 	if err != nil {
 		return err
 	}
@@ -39,8 +39,10 @@ func (am *ActiveMap[K, V]) Set(k K, v V, fn func(res Result[K, V]) string) error
 		res := Result[K, V]{
 			Action: "set",
 			Key:    k,
-			OldVal: oldVal,
-			NewVal: v,
+			NewVal: Definitely(v),
+		}
+		if hadVal {
+			res.OldVal = Definitely(oldVal)
 		}
 		if fn != nil {
 			res.Msg = fn(res)
@@ -55,9 +57,8 @@ func (am *ActiveMap[K, V]) Set(k K, v V, fn func(res Result[K, V]) string) error
 func (am *ActiveMap[K, V]) Delete(k K) error {
 	am.Lock()
 	defer am.Unlock()
-	var zeroVal V
-	oldVal, _ := am.Map.get(k)
-	err := am.Map.delete(k)
+	oldVal, existed := am.StableMap.get(k)
+	err := am.StableMap.delete(k)
 	if err != nil {
 		return err
 	}
@@ -65,8 +66,9 @@ func (am *ActiveMap[K, V]) Delete(k K) error {
 		res := Result[K, V]{
 			Action: "delete",
 			Key:    k,
-			OldVal: oldVal,
-			NewVal: zeroVal,
+		}
+		if existed {
+			res.OldVal = Definitely(oldVal)
 		}
 		am.events <- res
 	}

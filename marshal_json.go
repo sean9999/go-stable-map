@@ -4,6 +4,14 @@ import (
 	"encoding/json"
 )
 
+/**
+Stablemap marshals itself to deterministic JSON by relying only on lists, which are ordered, and avoiding structs, which are not.
+This ensures that it always unmarshals back to the same thing.
+It does not ensure that the JSON is always deterministic in the sense of exact bits.
+For example, you coudn't rely on the ability to run MD5 on the JSON.
+This is because the values ossociated with a stablemap could be maps or structs.
+*/
+
 type kvset [][2]any
 
 func (sm Map[K, V]) MarshalJSON() ([]byte, error) {

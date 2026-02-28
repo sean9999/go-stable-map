@@ -6,7 +6,7 @@ func (sm *Map[K, V]) AsMap() map[K]V {
 	if sm == nil {
 		return nil
 	}
-	m := make(map[K]V, sm.Length())
+	m := make(map[K]V, sm.Len())
 	for k, v := range sm.Entries() {
 		m[k] = v
 	}
